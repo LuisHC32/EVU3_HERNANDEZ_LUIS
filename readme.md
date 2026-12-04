@@ -210,7 +210,7 @@ El lápiz abre la misma pantalla con el título, la descripción, la miniatura y
 
 ### Sin red
 
-Sin conexión la lista sigue usable. La píldora de la barra pasa a **Sin red · 2** y el `Snackbar` dice **Sin conexión. La tarea se guardó en este dispositivo; sincronízala cuando vuelva la conexión.** Hay tres tareas activas. **Enviar informe** y **Estudiar unidad 2** siguen pendientes: el ícono son las flechas, sin visto. **Comprar materiales** conserva el visto de un envío anterior. En las tres el chip muestra las coordenadas (`-33.44890, -70.66930`), no el texto de la dirección.
+Sin conexión la lista sigue usable. La píldora de la barra pasa a **Sin red · 2** y el `Snackbar` dice **Sin conexión. La tarea se guardó en este dispositivo y se sincronizará automáticamente al volver la conexión.** Hay tres tareas activas. **Enviar informe** y **Estudiar unidad 2** siguen pendientes: el ícono son las flechas, sin visto. **Comprar materiales** conserva el visto de un envío anterior. En las tres el chip muestra las coordenadas (`-33.44890, -70.66930`), no el texto de la dirección.
 
 ![Cambios guardados en el dispositivo, sin red](imgs/Sincronizacion%20Fallida.png)
 

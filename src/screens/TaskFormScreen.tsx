@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { type ComponentRef, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { useHeaderHeight } from '@react-navigation/elements';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { ActivityIndicator, Button, HelperText, Snackbar, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -23,6 +23,8 @@ const SAVED_NO_LOCATION = 'Tarea guardada sin ubicación.';
 
 export function TaskFormScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const { tasks, addTask, updateTask } = useTasks();
   const taskId = route.params?.taskId;
   const existing = taskId ? tasks.find((task) => task.id === taskId) : undefined;
@@ -75,7 +77,7 @@ export function TaskFormScreen({ navigation, route }: Props) {
         ...(fechaLimite ? { fechaLimite } : {}),
         ...(feriado ? { feriado } : {}),
       };
-      const holidayNote = feriado ? `La fecha límite cae en feriado (${feriado.nombre}).` : undefined;
+      const holidayNote = feriado ? `La fecha límite es día feriado (${feriado.nombre})` : undefined;
 
       if (existing) {
         const location = existing.location
@@ -112,11 +114,16 @@ export function TaskFormScreen({ navigation, route }: Props) {
     <SafeAreaView style={styles.safe} edges={['left', 'right']}>
       <Header title={isEditing ? 'Editar tarea' : 'Nueva Tarea'} onBack={goBack} />
 
-      <KeyboardAwareScrollView
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={headerHeight}
+      >
+      <ScrollView
+        ref={scrollRef}
         style={styles.body}
-        bottomOffset={24}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.scroll, { paddingBottom: 96 + insets.bottom }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: 120 }]}
       >
           {taskId && !existing ? (
             <View style={styles.missing}>
@@ -197,6 +204,9 @@ export function TaskFormScreen({ navigation, route }: Props) {
                 style={styles.input}
                 disabled={locating}
                 accessibilityLabel="Ubicación"
+                onFocus={() => {
+                  setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+                }}
               />
 
               {locating ? (
@@ -223,7 +233,8 @@ export function TaskFormScreen({ navigation, route }: Props) {
               </View>
             </View>
           )}
-      </KeyboardAwareScrollView>
+      </ScrollView>
+      </KeyboardAvoidingView>
 
       <Snackbar
         visible={notice !== null}

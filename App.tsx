@@ -5,7 +5,6 @@ import type { ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { ActivityIndicator, PaperProvider } from 'react-native-paper';
-import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from './src/context/AuthContext';
@@ -39,13 +38,11 @@ const paperSettings: PaperSettings = {
 export default function App() {
   return (
     <SafeAreaProvider>
-      <KeyboardProvider>
-        <PaperProvider theme={theme} settings={paperSettings}>
-          <AuthProvider>
-            <Root />
-          </AuthProvider>
-        </PaperProvider>
-      </KeyboardProvider>
+      <PaperProvider theme={theme} settings={paperSettings}>
+        <AuthProvider>
+          <Root />
+        </AuthProvider>
+      </PaperProvider>
     </SafeAreaProvider>
   );
 }

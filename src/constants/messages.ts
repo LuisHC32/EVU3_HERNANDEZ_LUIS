@@ -1,6 +1,6 @@
 export const SYNC_MESSAGES = {
   OFFLINE_SAVE:
-    'Sin conexión. La tarea se guardó en este dispositivo; sincronízala cuando vuelva la conexión.',
+    'Sin conexión. La tarea se guardó en este dispositivo y se sincronizará automáticamente al volver la conexión.',
   SYNCED: 'Tarea sincronizada',
   SYNC_OFFLINE: 'Sin conexión a internet. No se pudo sincronizar.',
   SYNC_SERVER_ERROR: 'No se pudo conectar con el servidor. Inténtalo más tarde.',

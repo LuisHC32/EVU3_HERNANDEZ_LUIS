@@ -32,6 +32,10 @@ beforeAll(async () => {
   await migrate();
 });
 
+afterAll(async () => {
+  await pool.end();
+});
+
 async function registerUser(email: string): Promise<void> {
   const res = await request(app).post('/auth/register').send({
     nombre: 'Ana',

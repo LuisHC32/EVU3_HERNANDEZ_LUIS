@@ -262,7 +262,7 @@ it('no pide ubicación si falta el título', async () => {
   expect(location.getCurrentLocation).not.toHaveBeenCalled();
 });
 
-it('al guardar o editar sin conexión indica que debe sincronizarse manualmente', async () => {
+it('al guardar o editar sin conexión avisa que se sincronizará al volver la conexión', async () => {
   setOnline(false);
   jest.spyOn(NetInfo, 'fetch').mockResolvedValue({
     isConnected: false,
@@ -298,7 +298,7 @@ it('al elegir un feriado avisa al guardar', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar tarea' }));
 
   await waitFor(() => {
-    expect(bag.feedback).toBe('La fecha límite cae en feriado (Navidad).');
+    expect(bag.feedback).toBe('La fecha límite es día feriado (Navidad)');
   });
   expect(bag.tasks[0]?.fechaLimite).toBe('2026-12-25');
   expect(bag.tasks[0]?.feriado).toEqual({ fecha: '2026-12-25', nombre: 'Navidad' });

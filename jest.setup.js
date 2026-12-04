@@ -16,15 +16,9 @@ jest.mock('expo-secure-store', () => ({
   deleteItemAsync: jest.fn(async () => undefined),
 }));
 
-jest.mock('react-native-keyboard-controller', () => {
-  const React = require('react');
-  const { ScrollView, View } = require('react-native');
-  return {
-    KeyboardProvider: ({ children }) => React.createElement(View, null, children),
-    KeyboardAwareScrollView: React.forwardRef((props, ref) =>
-      React.createElement(ScrollView, { ...props, ref }),
-    ),
-  };
+jest.mock('@react-navigation/elements', () => {
+  const actual = jest.requireActual('@react-navigation/elements');
+  return { ...actual, useHeaderHeight: () => 0 };
 });
 
 jest.mock('@react-native-community/datetimepicker', () => {
