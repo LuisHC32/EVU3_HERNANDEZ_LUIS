@@ -6,7 +6,7 @@
 ## Estructura de archivos
 
 ```
-EVU1_HERNANDEZ_LUIS/
+EVU3_HERNANDEZ_LUIS/
 ├── index.ts          # registerRootComponent(App)
 ├── App.tsx           # Proveedores (SafeArea, Paper, Tasks) y navegación en pila
 ├── app.json          # Configuración de Expo

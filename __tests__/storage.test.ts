@@ -2,6 +2,7 @@ import { beforeEach, expect, it, jest } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { loadTasks, saveTasks } from '../src/services/storage';
+import { storageKey } from '../src/services/session';
 import type { Task } from '../src/types/Task';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -39,9 +40,8 @@ it('datos corruptos devuelven []', async () => {
 });
 
 it('una foto vieja en photoUri se lee como lista', async () => {
-  const [key] = ['tasks'];
   await AsyncStorage.setItem(
-    key,
+    storageKey('tasks'),
     JSON.stringify([{ ...task, photoUris: undefined, photoUri: 'file://vieja.jpg' }]),
   );
 
@@ -55,6 +55,19 @@ it('conserva remoteId y syncedAt', async () => {
 });
 
 it('sin datos guardados devuelve []', async () => {
+  await expect(loadTasks()).resolves.toEqual([]);
+});
+
+it('recupera la fecha límite y el feriado, y descarta una fecha inválida', async () => {
+  const dated = {
+    ...task,
+    fechaLimite: '2026-12-25',
+    feriado: { fecha: '2026-12-25', nombre: 'Navidad' },
+  };
+  await saveTasks([dated]);
+  await expect(loadTasks()).resolves.toEqual([dated]);
+
+  await AsyncStorage.setItem(storageKey('tasks'), JSON.stringify([{ ...task, fechaLimite: '25-12-2026' }]));
   await expect(loadTasks()).resolves.toEqual([]);
 });
 

@@ -1,5 +1,6 @@
 import cors from 'cors';
 import express, { NextFunction, Request, Response } from 'express';
+import { authRouter } from './routes/auth';
 import { tasksRouter } from './routes/tasks';
 
 type HttpError = Error & { type?: string };
@@ -13,6 +14,7 @@ app.get('/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
 
+app.use('/auth', authRouter);
 app.use('/tasks', tasksRouter);
 
 app.use((err: HttpError, _req: Request, res: Response, _next: NextFunction) => {

@@ -11,14 +11,16 @@ export const SYNC_MESSAGES = {
   OFFLINE_ALERT: 'Sin conexión a internet.',
 } as const;
 
-export function syncAlertLabel(offline: boolean, pending: number): string {
+export function syncAlertLabel(offline: boolean, pending: number, syncing = false): string {
+  if (syncing) return 'Sincronizando…';
   if (offline) {
-    return pending > 0 ? `Sin red · ${pending}` : SYNC_MESSAGES.OFFLINE_LABEL;
+    return pending > 0 ? `Sin conexión · ${pending}` : SYNC_MESSAGES.OFFLINE_LABEL;
   }
   return `${pending} pendiente${pending === 1 ? '' : 's'}`;
 }
 
-export function syncAlertDetail(offline: boolean, pending: number): string {
+export function syncAlertDetail(offline: boolean, pending: number, syncing = false): string {
+  if (syncing) return 'Sincronizando cambios con el servidor.';
   if (offline) {
     if (pending > 0) {
       return `Sin conexión a internet. ${pending} ${

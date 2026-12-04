@@ -1,16 +1,17 @@
 import { beforeEach, expect, it, jest } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { createTask, deleteTask, listTaskIds, updateTask } from '../src/services/api';
+import { createTask, deleteTask, listRemoteTasks, listTaskIds, updateTask } from '../src/services/api';
 import { isOnline } from '../src/services/network';
 import { enqueue, loadQueue, taskPayload } from '../src/services/queue';
 import { loadTasks, saveTasks } from '../src/services/storage';
-import { processQueue, syncTask, verifyWithApi } from '../src/services/sync';
+import { processQueue, pullTasks, syncTask, verifyWithApi } from '../src/services/sync';
 import type { Task } from '../src/types/Task';
 
 jest.mock('../src/services/api', () => ({
   apiBase: jest.fn(() => 'http://10.0.0.2:3000'),
   listTaskIds: jest.fn(),
+  listRemoteTasks: jest.fn(),
   createTask: jest.fn(),
   updateTask: jest.fn(),
   deleteTask: jest.fn(),
@@ -201,4 +202,57 @@ it('verifyWithApi conserva el estado local si la API no responde', async () => {
   await expect(verifyWithApi()).resolves.toBe(false);
 
   await expect(loadTasks()).resolves.toMatchObject([{ id: 'a', remoteId: 1, syncedAt: '2026-11-06T01:00:00.000Z' }]);
+});
+
+it('un error de una tarea no detiene las demás', async () => {
+  const second: Task = { ...task, id: 'b', titulo: 'Otra' };
+  await saveTasks([task, second]);
+  await enqueue({ type: 'create', taskId: task.id, payload: taskPayload(task) });
+  await enqueue({ type: 'create', taskId: second.id, payload: taskPayload(second) });
+  jest.mocked(createTask).mockImplementation(async (payload) => {
+    if (payload.titulo === 'Comprar') return { kind: 'stop' };
+    return { kind: 'ok', remoteId: 4 };
+  });
+
+  await processQueue();
+
+  const queue = await loadQueue();
+  expect(queue.map((op) => op.taskId)).toEqual(['a']);
+  expect((await loadTasks()).find((item) => item.id === 'b')?.remoteId).toBe(4);
+});
+
+it('al iniciar sesión combina remotas y locales sin duplicar', async () => {
+  const local: Task = { ...task, remoteId: 5, titulo: 'Local pendiente' };
+  await saveTasks([local]);
+  await enqueue({ type: 'update', taskId: local.id, remoteId: 5, payload: taskPayload(local) });
+  jest.mocked(listRemoteTasks).mockResolvedValue({
+    kind: 'ok',
+    tasks: [
+      {
+        id: 5,
+        titulo: 'Remota',
+        descripcion: 'servidor',
+        completada: false,
+        createdAt: local.createdAt,
+        updatedAt: '2026-11-07T00:00:00.000Z',
+      },
+      {
+        id: 9,
+        titulo: 'Otra',
+        descripcion: '',
+        completada: false,
+        createdAt: local.createdAt,
+        updatedAt: '2026-11-07T00:00:00.000Z',
+      },
+    ],
+  });
+
+  await pullTasks();
+
+  const saved = await loadTasks();
+  expect(saved).toHaveLength(2);
+  expect(saved.filter((item) => item.remoteId === 5)).toEqual([
+    expect.objectContaining({ id: 'a', titulo: 'Local pendiente' }),
+  ]);
+  expect(saved.filter((item) => item.remoteId === 9)).toHaveLength(1);
 });

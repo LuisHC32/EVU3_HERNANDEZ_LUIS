@@ -1,4 +1,5 @@
-import { apiBase, createTask, deleteTask, listTaskIds, updateTask, type ApiResult } from './api';
+import { apiBase, createTask, deleteTask, listRemoteTasks, listTaskIds, updateTask, type ApiResult } from './api';
+import { mergeRemoteTasks } from './merge';
 import { isOnline } from './network';
 import { enqueue, loadQueue, payloadEquals, saveQueue, taskPayload, withStorage, type OpInput } from './queue';
 import { loadTasks, saveTasks } from './storage';
@@ -42,6 +43,20 @@ export function verifyWithApi(): Promise<boolean> {
   return enqueueRun(verifyRemote);
 }
 
+export function pullTasks(): Promise<void> {
+  return enqueueRun(async () => {
+    if (!isOnline() || !apiBase()) return;
+    const listed = await listRemoteTasks();
+    if (listed.kind !== 'ok') return;
+    await withStorage(async () => {
+      const local = await loadTasks();
+      const queue = await loadQueue();
+      const pendingIds = new Set(queue.map((op) => op.taskId));
+      await saveTasks(mergeRemoteTasks(local, listed.tasks, pendingIds));
+    });
+  });
+}
+
 async function runOp(op: PendingOp): Promise<{ kind: 'ok' | 'stop' | 'drop'; synced: number; patches: SyncPatch[] }> {
   const result = await dispatch(op);
   if (result.kind === 'stop') {
@@ -66,13 +81,17 @@ async function runOp(op: PendingOp): Promise<{ kind: 'ok' | 'stop' | 'drop'; syn
 async function drainAll(): Promise<SyncResult> {
   const patches: SyncPatch[] = [];
   let synced = 0;
+  const blocked = new Set<string>();
   if (!isOnline() || !apiBase()) return { synced, patches };
   for (;;) {
     if (!isOnline() || !apiBase()) return { synced, patches };
-    const op = await withStorage(async () => (await loadQueue())[0] ?? null);
+    const op = await withStorage(async () => (await loadQueue()).find((item) => !blocked.has(item.opId)) ?? null);
     if (!op) return { synced, patches };
     const step = await runOp(op);
-    if (step.kind === 'stop') return { synced, patches };
+    if (step.kind === 'stop') {
+      blocked.add(op.opId);
+      continue;
+    }
     synced += step.synced;
     patches.push(...step.patches);
   }

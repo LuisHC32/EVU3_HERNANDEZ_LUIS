@@ -1,13 +1,16 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { ActivityIndicator, Button, HelperText, Snackbar, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DueDateField } from '../components/DueDateField';
 import { Header } from '../components/Header';
 import { PhotoPicker } from '../components/PhotoPicker';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { useTasks } from '../context/TasksContext';
+import { getHoliday } from '../services/holidays';
 import { getCurrentLocation } from '../services/location';
 import { palette } from '../theme/theme';
 import type { RootStackParamList } from '../types/navigation';
@@ -29,7 +32,9 @@ export function TaskFormScreen({ navigation, route }: Props) {
   const [descripcion, setDescripcion] = useState(existing?.descripcion ?? '');
   const [photoUris, setPhotoUris] = useState(existing?.photoUris ?? []);
   const [address, setAddress] = useState(existing?.location?.address ?? '');
+  const [fechaLimite, setFechaLimite] = useState(existing?.fechaLimite);
   const [tituloError, setTituloError] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -46,53 +51,60 @@ export function TaskFormScreen({ navigation, route }: Props) {
     const tituloLimpio = titulo.trim();
     const descripcionLimpia = descripcion.trim();
 
-    if (!tituloLimpio || locating) {
-      if (!tituloLimpio) {
-        setTituloError(true);
-      }
+    if (!tituloLimpio || locating || saving) {
+      if (!tituloLimpio) setTituloError(true);
       return;
     }
 
-    const input = {
+    const baseInput = {
       titulo: tituloLimpio,
       descripcion: descripcionLimpia,
       photoUris,
     };
-
     const typedAddress = address.trim();
 
-    if (existing) {
-      const location = existing.location
-        ? {
-            latitude: existing.location.latitude,
-            longitude: existing.location.longitude,
-            ...(typedAddress ? { address: typedAddress } : {}),
-          }
-        : undefined;
-      updateTask(existing.id, location ? { ...input, location } : input);
-      goBack();
-      return;
-    }
-
-    setLocating(true);
+    setSaving(true);
+    if (!existing) setLocating(true);
     try {
-      const result = await getCurrentLocation();
-      const location = result.location
+      const [feriado, capture] = await Promise.all([
+        fechaLimite ? getHoliday(fechaLimite) : Promise.resolve(null),
+        existing ? Promise.resolve(null) : getCurrentLocation(),
+      ]);
+      const dated = {
+        ...baseInput,
+        ...(fechaLimite ? { fechaLimite } : {}),
+        ...(feriado ? { feriado } : {}),
+      };
+      const holidayNote = feriado ? `La fecha límite cae en feriado (${feriado.nombre}).` : undefined;
+
+      if (existing) {
+        const location = existing.location
+          ? {
+              latitude: existing.location.latitude,
+              longitude: existing.location.longitude,
+              ...(typedAddress ? { address: typedAddress } : {}),
+            }
+          : undefined;
+        updateTask(existing.id, location ? { ...dated, location } : dated, holidayNote);
+        goBack();
+        return;
+      }
+
+      const location = capture?.location
         ? {
-            latitude: result.location.latitude,
-            longitude: result.location.longitude,
-            ...(typedAddress || result.location.address
-              ? { address: typedAddress || result.location.address }
+            latitude: capture.location.latitude,
+            longitude: capture.location.longitude,
+            ...(typedAddress || capture.location.address
+              ? { address: typedAddress || capture.location.address }
               : {}),
           }
         : undefined;
-      addTask(
-        { ...input, location },
-        location ? 'Tarea guardada' : result.denied ? SAVED_NO_PERMISSION : SAVED_NO_LOCATION,
-      );
+      const base = location ? 'Tarea guardada' : capture?.denied ? SAVED_NO_PERMISSION : SAVED_NO_LOCATION;
+      addTask(location ? { ...dated, location } : dated, holidayNote ?? base);
       goBack();
     } catch {
       setLocating(false);
+      setSaving(false);
     }
   };
 
@@ -100,14 +112,12 @@ export function TaskFormScreen({ navigation, route }: Props) {
     <SafeAreaView style={styles.safe} edges={['left', 'right']}>
       <Header title={isEditing ? 'Editar tarea' : 'Nueva Tarea'} onBack={goBack} />
 
-      <KeyboardAvoidingView
+      <KeyboardAwareScrollView
         style={styles.body}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        bottomOffset={24}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.scroll, { paddingBottom: 96 + insets.bottom }]}
       >
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.scroll, { paddingBottom: 24 + insets.bottom }]}
-        >
           {taskId && !existing ? (
             <View style={styles.missing}>
               <Text variant="bodyLarge" style={styles.missingText}>
@@ -174,6 +184,8 @@ export function TaskFormScreen({ navigation, route }: Props) {
                 disabled={locating}
               />
 
+              <DueDateField value={fechaLimite} onChange={setFechaLimite} disabled={locating || saving} />
+
               <TextInput
                 mode="outlined"
                 label="Ubicación (opcional)"
@@ -203,7 +215,7 @@ export function TaskFormScreen({ navigation, route }: Props) {
                   onPress={() => {
                     void handleSave();
                   }}
-                  disabled={locating}
+                  disabled={locating || saving}
                 />
                 <Button mode="text" onPress={goBack} contentStyle={styles.textButton}>
                   Descartar cambios
@@ -211,8 +223,7 @@ export function TaskFormScreen({ navigation, route }: Props) {
               </View>
             </View>
           )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
 
       <Snackbar
         visible={notice !== null}

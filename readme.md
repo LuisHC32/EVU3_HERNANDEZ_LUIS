@@ -16,7 +16,7 @@ La parte 1 ya permitía listar, crear, editar, buscar, completar y eliminar tare
 ## Estructura de archivos
 
 ```
-EVU1_HERNANDEZ_LUIS/
+EVU3_HERNANDEZ_LUIS/
 ├── index.ts          # registerRootComponent(App)
 ├── App.tsx           # Proveedores (SafeArea, Paper, Tasks) y navegación en pila
 ├── app.json          # Expo y plugins de cámara y ubicación (textos en español)

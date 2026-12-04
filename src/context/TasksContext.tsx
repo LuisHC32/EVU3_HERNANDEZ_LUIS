@@ -21,8 +21,9 @@ import {
   withStorage,
   type OpInput,
 } from '../services/queue';
+import { syncHolidayFlags } from '../services/holidays';
 import { loadTasks, saveTasks } from '../services/storage';
-import { syncTask as syncSingleTask, verifyWithApi } from '../services/sync';
+import { processQueue, syncTask as syncSingleTask, verifyWithApi } from '../services/sync';
 import type { Task, TaskInput } from '../types/Task';
 
 type TasksContextValue = {
@@ -30,9 +31,10 @@ type TasksContextValue = {
   offline: boolean;
   pending: number;
   refreshing: boolean;
+  syncing: boolean;
   syncingIds: string[];
   addTask: (input: TaskInput, message?: string) => void;
-  updateTask: (id: string, input: TaskInput) => void;
+  updateTask: (id: string, input: TaskInput, message?: string) => void;
   toggleCompleted: (id: string) => void;
   removeTask: (id: string) => void;
   restoreTask: (task: Task, index: number) => void;
@@ -115,6 +117,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [offline, setOffline] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const syncDepth = useRef(0);
   const [syncingIds, setSyncingIds] = useState<string[]>([]);
   const saveChain = useRef(Promise.resolve());
   const syncingRef = useRef(new Set<string>());
@@ -151,6 +155,25 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     }
   }, [verifySync]);
 
+  const catchUp = useCallback(async () => {
+    syncDepth.current += 1;
+    setSyncing(true);
+    try {
+      if (!isOnline()) return;
+      await saveChain.current.catch(() => undefined);
+      await processQueue();
+      await syncHolidayFlags();
+      await processQueue();
+      await verifyWithApi();
+      await refreshSyncState();
+    } catch {
+      // La lista sigue con lo guardado en el dispositivo.
+    } finally {
+      syncDepth.current -= 1;
+      if (syncDepth.current === 0) setSyncing(false);
+    }
+  }, [refreshSyncState]);
+
   const syncTask = useCallback(
     async (id: string) => {
       if (syncingRef.current.has(id)) return;
@@ -177,14 +200,10 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   const push = useCallback(
     (task: Task | null, input: OpInput) => {
       void writeTask(task, input)
-        .then(() => {
-          if (input.type === 'delete' && input.remoteId && isOnline()) {
-            return syncSingleTask(input.taskId).then(() => refreshSyncState());
-          }
-        })
+        .then(() => catchUp())
         .catch(() => undefined);
     },
-    [refreshSyncState],
+    [catchUp],
   );
 
   useEffect(() => {
@@ -196,7 +215,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         setHydrated(true);
         await withStorage(() => backfill(loaded));
         if (cancelled) return;
-        if (isOnline()) await verifySync();
+        await catchUp();
       })
       .catch(() => {
         if (!cancelled) setHydrated(true);
@@ -204,7 +223,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [verifySync]);
+  }, [catchUp]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -216,18 +235,18 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     if (!hydrated) return;
     const unsub = subscribeOnline((online) => {
       setOffline(!online);
-      if (online) void verifySync();
+      if (online) void catchUp();
     });
     const stop = listenNetInfo();
     const appSub = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && isOnline()) void verifySync();
+      if (state === 'active') void catchUp();
     });
     return () => {
       unsub();
       appSub.remove();
       void stop.then((fn) => fn());
     };
-  }, [hydrated, verifySync]);
+  }, [hydrated, catchUp]);
 
   const clearFeedback = useCallback(() => {
     setFeedback(null);
@@ -243,6 +262,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         createdAt: new Date().toISOString(),
         ...(input.photoUris && input.photoUris.length > 0 ? { photoUris: input.photoUris } : {}),
         ...(input.location ? { location: input.location } : {}),
+        ...(input.fechaLimite ? { fechaLimite: input.fechaLimite } : {}),
+        ...(input.feriado ? { feriado: input.feriado } : {}),
       };
       setTasks((current) => [task, ...current]);
       setFeedback(isOnline() ? message : SYNC_MESSAGES.OFFLINE_SAVE);
@@ -252,7 +273,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   );
 
   const updateTask = useCallback(
-    (id: string, input: TaskInput) => {
+    (id: string, input: TaskInput, message?: string) => {
       let next: Task | undefined;
       setTasks((current) =>
         current.map((task) => {
@@ -265,10 +286,15 @@ export function TasksProvider({ children }: { children: ReactNode }) {
           if (input.photoUris && input.photoUris.length > 0) next.photoUris = input.photoUris;
           else delete next.photoUris;
           if (input.location) next.location = input.location;
+          else delete next.location;
+          if (input.fechaLimite) next.fechaLimite = input.fechaLimite;
+          else delete next.fechaLimite;
+          if (input.feriado) next.feriado = input.feriado;
+          else delete next.feriado;
           return next;
         }),
       );
-      setFeedback(isOnline() ? 'Tarea actualizada correctamente' : SYNC_MESSAGES.OFFLINE_SAVE);
+      setFeedback(message ?? (isOnline() ? 'Tarea actualizada correctamente' : SYNC_MESSAGES.OFFLINE_SAVE));
       if (!next) return;
       push(next, { type: 'update', taskId: id, payload: taskPayload(next), remoteId: next.remoteId });
     },
@@ -325,9 +351,10 @@ export function TasksProvider({ children }: { children: ReactNode }) {
             await enqueue({ type: 'create', taskId: fresh.id, payload: taskPayload(fresh) });
           });
         })
+        .then(() => catchUp())
         .catch(() => undefined);
     },
-    [],
+    [catchUp],
   );
 
   const value = useMemo(
@@ -337,6 +364,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       pending,
       refreshing,
       syncingIds,
+      syncing,
       addTask,
       updateTask,
       toggleCompleted,
@@ -354,6 +382,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       pending,
       refreshing,
       syncingIds,
+      syncing,
       addTask,
       updateTask,
       toggleCompleted,

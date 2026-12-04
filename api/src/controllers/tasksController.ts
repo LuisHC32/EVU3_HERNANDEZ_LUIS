@@ -48,6 +48,32 @@ function readLocation(value: unknown): TaskLocation | { error: string } {
   return { latitude, longitude, address };
 }
 
+function isIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const year = Number(value.slice(0, 4));
+  const month = Number(value.slice(5, 7));
+  const day = Number(value.slice(8, 10));
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function readDue(value: unknown): string | null | { error: string } {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string' || !isIsoDate(value)) return { error: 'La fecha límite no es válida' };
+  return value;
+}
+
+function readHoliday(value: unknown, fecha: string | null): string | null | { error: string } {
+  if (value === undefined || value === null) return null;
+  if (!fecha) return { error: 'El feriado requiere una fecha límite' };
+  if (typeof value !== 'object' || Array.isArray(value)) return { error: 'El feriado no es válido' };
+  const holiday = value as Record<string, unknown>;
+  if (typeof holiday.nombre !== 'string' || holiday.nombre.trim() === '') return { error: 'El feriado no es válido' };
+  if (holiday.fecha !== undefined && holiday.fecha !== fecha) return { error: 'El feriado no coincide con la fecha límite' };
+  return holiday.nombre.trim();
+}
+
+
 function parseWrite(body: unknown): TaskFields | { error: string } {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     return { error: 'El cuerpo debe ser un objeto' };
@@ -77,12 +103,18 @@ function parseWrite(body: unknown): TaskFields | { error: string } {
     if (isFail(loc)) return loc;
     location = loc;
   }
+  const due = readDue(b.fechaLimite);
+  if (due !== null && typeof due === 'object') return due;
+  const holiday = readHoliday(b.feriado, due);
+  if (holiday !== null && typeof holiday === 'object') return holiday;
   return {
     titulo,
     descripcion: typeof b.descripcion === 'string' ? b.descripcion : '',
     completada: b.completada === true,
     photoUri,
     location,
+    fechaLimite: due,
+    feriadoNombre: holiday,
   };
 }
 
@@ -123,6 +155,21 @@ function parsePatch(body: unknown): TaskPatch | { error: string } {
       patch.location = loc;
     }
   }
+  if ('fechaLimite' in b) {
+    const parsed = readDue(b.fechaLimite);
+    if (parsed !== null && typeof parsed === 'object') return parsed;
+    patch.fechaLimite = parsed;
+    if (parsed === null) patch.feriadoNombre = null;
+  }
+  if ('feriado' in b) {
+    const fecha = patch.fechaLimite === undefined ? null : patch.fechaLimite;
+    if (patch.fechaLimite === undefined && b.feriado !== null) {
+      return { error: 'El feriado requiere una fecha límite' };
+    }
+    const parsed = readHoliday(b.feriado, fecha);
+    if (parsed !== null && typeof parsed === 'object') return parsed;
+    patch.feriadoNombre = parsed;
+  }
   if (Object.keys(patch).length === 0) {
     return { error: 'No hay campos para actualizar' };
   }
@@ -139,20 +186,32 @@ function idFrom(req: Request, res: Response): number | null {
   return id;
 }
 
+function userFrom(req: Request, res: Response): number | null {
+  if (!req.userId) {
+    res.status(401).json({ error: 'Tu sesión expiró. Inicia sesión nuevamente.' });
+    return null;
+  }
+  return req.userId;
+}
+
 export async function list(req: Request, res: Response): Promise<void> {
+  const userId = userFrom(req, res);
+  if (userId === null) return;
   const raw = req.query.completada;
   if (raw !== undefined && raw !== 'true' && raw !== 'false') {
     res.status(400).json({ error: 'completada debe ser true o false' });
     return;
   }
-  const tasks = await listTasks(raw === undefined ? undefined : raw === 'true');
+  const tasks = await listTasks(userId, raw === undefined ? undefined : raw === 'true');
   res.json(tasks);
 }
 
 export async function getOne(req: Request, res: Response): Promise<void> {
+  const userId = userFrom(req, res);
+  if (userId === null) return;
   const id = idFrom(req, res);
   if (id === null) return;
-  const task = await getById(id);
+  const task = await getById(userId, id);
   if (!task) {
     res.status(404).json({ error: 'Tarea no encontrada' });
     return;
@@ -161,15 +220,19 @@ export async function getOne(req: Request, res: Response): Promise<void> {
 }
 
 export async function create(req: Request, res: Response): Promise<void> {
+  const userId = userFrom(req, res);
+  if (userId === null) return;
   const parsed = parseWrite(req.body);
   if (isFail(parsed)) {
     res.status(400).json(parsed);
     return;
   }
-  res.status(201).json(await createTask(parsed));
+  res.status(201).json(await createTask(userId, parsed));
 }
 
 export async function replace(req: Request, res: Response): Promise<void> {
+  const userId = userFrom(req, res);
+  if (userId === null) return;
   const id = idFrom(req, res);
   if (id === null) return;
   const parsed = parseWrite(req.body);
@@ -177,7 +240,7 @@ export async function replace(req: Request, res: Response): Promise<void> {
     res.status(400).json(parsed);
     return;
   }
-  const task = await replaceTask(id, parsed);
+  const task = await replaceTask(userId, id, parsed);
   if (!task) {
     res.status(404).json({ error: 'Tarea no encontrada' });
     return;
@@ -186,6 +249,8 @@ export async function replace(req: Request, res: Response): Promise<void> {
 }
 
 export async function update(req: Request, res: Response): Promise<void> {
+  const userId = userFrom(req, res);
+  if (userId === null) return;
   const id = idFrom(req, res);
   if (id === null) return;
   const parsed = parsePatch(req.body);
@@ -193,7 +258,7 @@ export async function update(req: Request, res: Response): Promise<void> {
     res.status(400).json(parsed);
     return;
   }
-  const task = await updateTask(id, parsed);
+  const task = await updateTask(userId, id, parsed);
   if (!task) {
     res.status(404).json({ error: 'Tarea no encontrada' });
     return;
@@ -202,9 +267,11 @@ export async function update(req: Request, res: Response): Promise<void> {
 }
 
 export async function remove(req: Request, res: Response): Promise<void> {
+  const userId = userFrom(req, res);
+  if (userId === null) return;
   const id = idFrom(req, res);
   if (id === null) return;
-  const deleted = await removeTask(id);
+  const deleted = await removeTask(userId, id);
   if (!deleted) {
     res.status(404).json({ error: 'Tarea no encontrada' });
     return;

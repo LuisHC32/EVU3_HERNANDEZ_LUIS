@@ -10,6 +10,7 @@ import { SYNC_MESSAGES } from '../src/constants/messages';
 import { TasksProvider, useTasks } from '../src/context/TasksContext';
 import { TaskFormScreen } from '../src/screens/TaskFormScreen';
 import * as camera from '../src/services/camera';
+import * as holidays from '../src/services/holidays';
 import * as location from '../src/services/location';
 import type { LocationCapture } from '../src/services/location';
 import { setOnline } from '../src/services/network';
@@ -31,6 +32,27 @@ jest.mock('../src/services/storage', () => ({
   loadTasks: jest.fn(),
   saveTasks: jest.fn(),
 }));
+
+jest.mock('@react-native-community/datetimepicker', () => {
+  const React = require('react');
+  const { Pressable, Text } = require('react-native');
+  function DateTimePicker({
+    onChange,
+  }: {
+    onChange: (event: { type: string }, date?: Date) => void;
+  }) {
+    return React.createElement(
+      Pressable,
+      {
+        accessibilityRole: 'button',
+        accessibilityLabel: 'Confirmar fecha',
+        onPress: () => onChange({ type: 'set' }, new Date(2026, 11, 25)),
+      },
+      React.createElement(Text, null, 'Confirmar fecha'),
+    );
+  }
+  return { __esModule: true, default: DateTimePicker };
+});
 
 type FormProps = NativeStackScreenProps<RootStackParamList, 'TaskForm'>;
 
@@ -264,4 +286,20 @@ it('al guardar o editar sin conexión indica que debe sincronizarse manualmente'
   await waitFor(() => {
     expect(edited.bag.feedback).toBe(SYNC_MESSAGES.OFFLINE_SAVE);
   });
+});
+
+it('al elegir un feriado avisa al guardar', async () => {
+  jest.spyOn(holidays, 'getHoliday').mockResolvedValue({ fecha: '2026-12-25', nombre: 'Navidad' });
+  const { bag } = await openNew();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Elegir fecha' }));
+  await fireEvent.press(screen.getByLabelText('Confirmar fecha'));
+  await fireEvent.changeText(screen.getByLabelText('Título'), 'Cena');
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar tarea' }));
+
+  await waitFor(() => {
+    expect(bag.feedback).toBe('La fecha límite cae en feriado (Navidad).');
+  });
+  expect(bag.tasks[0]?.fechaLimite).toBe('2026-12-25');
+  expect(bag.tasks[0]?.feriado).toEqual({ fecha: '2026-12-25', nombre: 'Navidad' });
 });

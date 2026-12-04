@@ -8,6 +8,7 @@ import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SYNC_MESSAGES } from '../src/constants/messages';
+import { AuthProvider } from '../src/context/AuthContext';
 import { TasksProvider, useTasks } from '../src/context/TasksContext';
 import { TaskListScreen } from '../src/screens/TaskListScreen';
 import * as api from '../src/services/api';
@@ -36,6 +37,8 @@ const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 0, left: 0, right: 0, bottom: 0 },
 };
+
+const sessionUser = { id: 1, nombre: 'Luis', email: 'luis@test.com' };
 
 const pendingTask: Task = {
   id: 't1',
@@ -78,10 +81,12 @@ async function renderList() {
           icon: () => <Text> </Text>,
         }}
       >
-        <TasksProvider>
-          <TaskListScreen navigation={navigation} route={route} />
-          <AddTrigger />
-        </TasksProvider>
+        <AuthProvider initialUser={sessionUser}>
+          <TasksProvider>
+            <TaskListScreen navigation={navigation} route={route} />
+            <AddTrigger />
+          </TasksProvider>
+        </AuthProvider>
       </PaperProvider>
     </SafeAreaProvider>,
   );
@@ -91,7 +96,10 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   jest.clearAllMocks();
   setOnline(true);
-  jest.mocked(api.listTaskIds).mockResolvedValue({ kind: 'ok', ids: [8] });
+  jest.mocked(api.listTaskIds).mockImplementation(async () => {
+    const tasks = await storage.loadTasks();
+    return { kind: 'ok', ids: tasks.flatMap((task) => (task.remoteId ? [task.remoteId] : [])) };
+  });
 });
 
 afterEach(() => {
@@ -99,7 +107,7 @@ afterEach(() => {
   setOnline(true);
 });
 
-it('permite sincronizar manualmente una tarea pendiente y una ya sincronizada', async () => {
+it('sincroniza sola una tarea pendiente al abrir la lista con red', async () => {
   await storage.saveTasks([pendingTask, syncedTask]);
   await enqueue({ type: 'create', taskId: pendingTask.id, payload: taskPayload(pendingTask) });
   jest.mocked(api.createTask).mockResolvedValue({ kind: 'ok', remoteId: 21 });
@@ -108,29 +116,9 @@ it('permite sincronizar manualmente una tarea pendiente y una ya sincronizada', 
   await renderList();
 
   expect(await screen.findByText('Pendiente')).toBeTruthy();
-  expect(api.createTask).not.toHaveBeenCalled();
-  expect(screen.queryByText('Sin sincronizar')).toBeNull();
-  expect(screen.getByText('1 pendiente')).toBeTruthy();
-  expect(screen.getAllByTestId('sync-check-badge')).toHaveLength(1);
-  expect(screen.getByRole('button', { name: 'Sincronizar tarea Pendiente' }).props.accessibilityValue).toEqual({
-    text: 'Sin sincronizar',
-  });
-  expect(screen.getByRole('button', { name: 'Sincronizar tarea Lista' }).props.accessibilityValue).toEqual({
-    text: 'Sincronizada',
-  });
-
-  await fireEvent.press(screen.getByRole('button', { name: '1 cambio por sincronizar' }));
-  expect(await screen.findByText('1 cambio por sincronizar')).toBeTruthy();
-
-  await fireEvent.press(screen.getByRole('button', { name: 'Sincronizar tarea Pendiente' }));
-
   await waitFor(() => {
-    expect(screen.getByText('Tarea sincronizada')).toBeTruthy();
-  });
-  expect(screen.queryByText('1 pendiente')).toBeNull();
-  expect(screen.getAllByTestId('sync-check-badge')).toHaveLength(2);
-  expect(screen.getByRole('button', { name: 'Sincronizar tarea Pendiente' }).props.accessibilityValue).toEqual({
-    text: 'Sincronizada',
+    expect(api.createTask).toHaveBeenCalled();
+    expect(screen.getAllByTestId('sync-check-badge')).toHaveLength(2);
   });
 
   await fireEvent.press(screen.getByRole('button', { name: 'Sincronizar tarea Lista' }));
@@ -147,7 +135,7 @@ it('muestra aviso de error si falla la sincronización manual de una tarea', asy
 
   await renderList();
 
-  await fireEvent.press(await screen.findByRole('button', { name: 'Sincronizar tarea Pendiente' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Reintentar Pendiente' }));
 
   await waitFor(() => {
     expect(screen.getByText(SYNC_MESSAGES.SYNC_SERVER_ERROR)).toBeTruthy();
@@ -166,7 +154,7 @@ it('muestra aviso claro al tocar sincronizar sin conexión y en la alerta superi
 
   await renderList();
 
-  expect(await screen.findByText('Sin red · 1')).toBeTruthy();
+  expect(await screen.findByText('Sin conexión · 1')).toBeTruthy();
   await fireEvent.press(
     screen.getByRole('button', {
       name: 'Sin conexión a internet. 1 cambio pendiente; sincronízalo cuando vuelva la conexión.',
@@ -178,7 +166,7 @@ it('muestra aviso claro al tocar sincronizar sin conexión y en la alerta superi
     ),
   ).toBeTruthy();
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Sincronizar tarea Pendiente' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar Pendiente' }));
 
   await waitFor(() => {
     expect(screen.getByText(SYNC_MESSAGES.SYNC_OFFLINE)).toBeTruthy();
@@ -193,7 +181,7 @@ it('mantiene el mensaje cuando la API rechaza la tarea (4xx)', async () => {
 
   await renderList();
 
-  await fireEvent.press(await screen.findByRole('button', { name: 'Sincronizar tarea Pendiente' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Reintentar Pendiente' }));
 
   await waitFor(() => {
     expect(screen.getByText(SYNC_MESSAGES.SYNC_REJECTED)).toBeTruthy();
@@ -212,7 +200,7 @@ it('quita el check si la tarea ya no está en la API y permite volver a sincroni
     expect(screen.queryByTestId('sync-check-badge')).toBeNull();
   });
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Sincronizar tarea Lista' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar Lista' }));
 
   await waitFor(() => {
     expect(screen.getByText('Tarea sincronizada')).toBeTruthy();
@@ -221,8 +209,7 @@ it('quita el check si la tarea ya no está en la API y permite volver a sincroni
   expect(screen.getByTestId('sync-check-badge')).toBeTruthy();
 });
 
-it('al crear una tarea con red queda sin check hasta pulsar sincronizar', async () => {
-  jest.mocked(api.listTaskIds).mockResolvedValue({ kind: 'ok', ids: [] });
+it('al crear una tarea con red llama a la API y queda sincronizada sin pulsar el botón', async () => {
   jest.mocked(api.createTask).mockResolvedValue({ kind: 'ok', remoteId: 55 });
 
   await renderList();
@@ -230,15 +217,8 @@ it('al crear una tarea con red queda sin check hasta pulsar sincronizar', async 
   await fireEvent.press(await screen.findByRole('button', { name: 'Agregar prueba' }));
 
   expect(await screen.findByText('Nueva local')).toBeTruthy();
-  expect(api.createTask).not.toHaveBeenCalled();
-  expect(screen.queryByText('Sin sincronizar')).toBeNull();
-  expect(screen.queryByTestId('sync-check-badge')).toBeNull();
-
-  await fireEvent.press(screen.getByRole('button', { name: 'Sincronizar tarea Nueva local' }));
-
   await waitFor(() => {
-    expect(screen.getByText('Tarea sincronizada')).toBeTruthy();
+    expect(api.createTask).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('sync-check-badge')).toBeTruthy();
   });
-  expect(api.createTask).toHaveBeenCalledTimes(1);
-  expect(screen.getByTestId('sync-check-badge')).toBeTruthy();
 });

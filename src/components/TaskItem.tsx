@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Card, Icon, IconButton, Text } from 'react-native-paper';
 
+import { MetaChip } from './MetaChip';
 import { SYNC_MESSAGES } from '../constants/messages';
+import { formatDueDate } from '../services/dates';
 import { palette } from '../theme/theme';
 import type { Task } from '../types/Task';
 
@@ -134,12 +136,13 @@ function SyncIcon({ size, color, synced }: { size: number; color: string; synced
 export function TaskItem({ task, syncing = false, onToggle, onEdit, onDelete, onSync }: TaskItemProps) {
   const [photoOpen, setPhotoOpen] = useState(false);
   const photos = task.photoUris ?? [];
-  const photoLabel = photos.length === 1 ? '1 foto adjunta' : `${photos.length} fotos adjuntas`;
+  const photoLabel = photos.length === 1 ? '1 foto' : `${photos.length} fotos`;
   const address = task.location
     ? task.location.address ||
       `${task.location.latitude.toFixed(5)}, ${task.location.longitude.toFixed(5)}`
     : '';
   const unsynced = !task.remoteId || !task.syncedAt;
+  const syncLabel = unsynced ? `Reintentar ${task.titulo}` : `Sincronizar tarea ${task.titulo}`;
 
   return (
     <Card mode="elevated" style={styles.card}>
@@ -182,7 +185,7 @@ export function TaskItem({ task, syncing = false, onToggle, onEdit, onDelete, on
               disabled={syncing}
               style={styles.iconButton}
               onPress={() => onSync(task)}
-              accessibilityLabel={`Sincronizar tarea ${task.titulo}`}
+              accessibilityLabel={syncLabel}
               accessibilityValue={{
                 text: unsynced ? SYNC_MESSAGES.STATUS_UNSYNCED : SYNC_MESSAGES.STATUS_SYNCED,
               }}
@@ -207,34 +210,46 @@ export function TaskItem({ task, syncing = false, onToggle, onEdit, onDelete, on
           </View>
         )}
       />
-      {photos.length > 0 || task.descripcion.length > 0 || task.location ? (
+      {photos.length > 0 || task.descripcion.length > 0 || task.location || task.fechaLimite || task.feriado ? (
         <Card.Content style={styles.content}>
           {task.descripcion.length > 0 ? (
             <Text variant="bodyMedium" numberOfLines={2} style={styles.description}>
               {task.descripcion}
             </Text>
           ) : null}
-          {photos.length > 0 || task.location ? (
-            <View style={styles.chips}>
-              {photos.length > 0 ? (
-                <Pressable
-                  onPress={() => setPhotoOpen(true)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Ver ${photoLabel}`}
-                  style={styles.photoChip}
-                >
-                  <Icon source="image" size={16} color={palette.primary} />
-                  <Text style={styles.photoChipText}>{photoLabel}</Text>
-                  <Icon source="eye" size={14} color={palette.onSurfaceVariant} />
-                </Pressable>
-              ) : null}
-              {task.location ? (
-                <View style={styles.locationChip}>
-                  <Icon source="map-marker" size={16} color={palette.primary} />
-                  <Text numberOfLines={1} style={styles.chipText}>
-                    {address}
-                  </Text>
+          {photos.length > 0 || task.location || task.fechaLimite ? (
+            <View style={styles.meta}>
+              {photos.length > 0 || task.fechaLimite ? (
+                <View style={styles.metaRow}>
+                  {photos.length > 0 ? (
+                    <MetaChip
+                      icon="image"
+                      label={photoLabel}
+                      onPress={() => setPhotoOpen(true)}
+                      accessibilityLabel={`Ver ${photoLabel}`}
+                    />
+                  ) : null}
+                  {task.fechaLimite ? (
+                    <MetaChip
+                      icon="calendar"
+                      warning={Boolean(task.feriado)}
+                      label={
+                        task.feriado
+                          ? `${formatDueDate(task.fechaLimite)} · Feriado: ${task.feriado.nombre}`
+                          : formatDueDate(task.fechaLimite)
+                      }
+                    />
+                  ) : null}
                 </View>
+              ) : null}
+              {address ? (
+                <MetaChip
+                  icon="map-marker"
+                  label={address}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                  style={styles.addressChip}
+                />
               ) : null}
             </View>
           ) : null}
@@ -313,48 +328,18 @@ const styles = StyleSheet.create({
     color: palette.onSurfaceVariant,
     letterSpacing: 0.25,
   },
-  chips: {
+  meta: {
+    width: '100%',
+    gap: 8,
+  },
+  metaRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
   },
-  photoChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: palette.surfaceContainer,
-    borderWidth: 1,
-    borderColor: 'rgba(203, 196, 210, 0.4)',
-  },
-  photoChipText: {
-    color: palette.onSurfaceVariant,
-    fontSize: 11,
-    lineHeight: 16,
-    letterSpacing: 0.5,
-    fontWeight: '500',
-  },
-  chipText: {
-    flexShrink: 1,
-    color: palette.onSecondaryFixed,
-    fontSize: 11,
-    lineHeight: 16,
-    letterSpacing: 0.5,
-    fontWeight: '500',
-  },
-  locationChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexShrink: 1,
+  addressChip: {
+    alignSelf: 'flex-start',
     maxWidth: '100%',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    backgroundColor: palette.secondaryContainer,
   },
   backdrop: {
     flex: 1,

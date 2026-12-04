@@ -9,6 +9,11 @@ export interface Task {
     longitude: number;
     address?: string;
   };
+  fechaLimite?: string;
+  feriado?: {
+    fecha: string;
+    nombre: string;
+  };
   createdAt: string;
   updatedAt: string;
 }

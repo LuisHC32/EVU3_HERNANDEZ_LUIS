@@ -1,16 +1,20 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { Task, TaskLocation } from '../types/Task';
+import { isIsoDate } from './dates';
+import { storageKey } from './session';
 
-const STORAGE_KEY = 'tasks';
+function tasksKey(): string {
+  return storageKey('tasks');
+}
 
 export async function saveTasks(tasks: Task[]): Promise<void> {
-  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+  await AsyncStorage.setItem(tasksKey(), JSON.stringify(tasks));
 }
 
 export async function loadTasks(): Promise<Task[]> {
   try {
-    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    const raw = await AsyncStorage.getItem(tasksKey());
     if (!raw) {
       return [];
     }
@@ -134,5 +138,29 @@ function toTask(value: unknown): Task | null {
   if (typeof value.syncedAt === 'string' && value.syncedAt.length > 0) {
     task.syncedAt = value.syncedAt;
   }
+  const fecha = readFecha(value.fechaLimite);
+  if (fecha === null) return null;
+  const feriado = readFeriado(value.feriado, fecha);
+  if (feriado === null) return null;
+  if (fecha) task.fechaLimite = fecha;
+  if (feriado) task.feriado = feriado;
   return task;
+}
+
+function readFecha(value: unknown): string | undefined | null {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || !isIsoDate(value)) return null;
+  return value;
+}
+
+function readFeriado(
+  value: unknown,
+  fecha: string | undefined,
+): { fecha: string; nombre: string } | undefined | null {
+  if (value === undefined) return undefined;
+  if (!fecha || typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const row = value as Record<string, unknown>;
+  if (typeof row.fecha !== 'string' || typeof row.nombre !== 'string') return null;
+  if (!isIsoDate(row.fecha) || row.nombre.trim() === '' || row.fecha !== fecha) return null;
+  return { fecha: row.fecha, nombre: row.nombre.trim() };
 }

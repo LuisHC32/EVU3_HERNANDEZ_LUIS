@@ -1,0 +1,217 @@
+<!DOCTYPE html><html lang="es"><head>
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1.0" name="viewport">
+    <title>Crear cuenta - TaskFlow</title>
+    <link href="https://fonts.googleapis.com" rel="preconnect">
+    <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400;8..144,500;8..144,600;8..144,700&amp;display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                "secondary-fixed-dim": "#cdc1e2",
+                "surface-container-highest": "#e7e0eb",
+                "on-surface": "#1d1a22",
+                "on-primary-container": "#e0d2ff",
+                "primary-container": "#6750a4",
+                "on-secondary": "#ffffff",
+                "surface": "#fef7ff",
+                "secondary-container": "#eaddff",
+                "outline-variant": "#cbc4d2",
+                "on-error": "#ffffff",
+                "error-container": "#ffdad6",
+                "on-tertiary": "#ffffff",
+                "on-primary-fixed": "#22005d",
+                "on-error-container": "#93000a",
+                "surface-tint": "#6750a4",
+                "on-tertiary-fixed": "#410001",
+                "background": "#fef7ff",
+                "outline": "#7a7582",
+                "surface-container-lowest": "#ffffff",
+                "on-background": "#1d1a22",
+                "secondary": "#635a76",
+                "primary-fixed": "#e9ddff",
+                "on-tertiary-container": "#ffcdc6",
+                "inverse-primary": "#cfbcff",
+                "surface-container-high": "#ede6f1",
+                "on-tertiary-fixed-variant": "#910809",
+                "primary": "#4f378a",
+                "surface-bright": "#fef7ff",
+                "on-secondary-fixed-variant": "#4b425d",
+                "tertiary-container": "#b4271f",
+                "inverse-on-surface": "#f6eefa",
+                "on-primary-fixed-variant": "#4f378a",
+                "surface-container-low": "#f9f1fd",
+                "on-secondary-container": "#69607c",
+                "primary-fixed-dim": "#cfbcff",
+                "on-secondary-fixed": "#1f1730",
+                "surface-variant": "#e7e0eb",
+                "inverse-surface": "#322f37",
+                "surface-dim": "#dfd7e3",
+                "tertiary-fixed": "#ffdad5",
+                "tertiary": "#910809",
+                "surface-container": "#f3ebf7",
+                "on-surface-variant": "#494551",
+                "secondary-fixed": "#eaddff",
+                "on-primary": "#ffffff",
+                "error": "#ba1a1a",
+                "tertiary-fixed-dim": "#ffb4aa"
+              },
+              "borderRadius": {
+                "DEFAULT": "0.25rem",
+                "lg": "0.5rem",
+                "xl": "0.75rem",
+                "full": "9999px"
+              },
+              "spacing": {
+                "space-xl": "2rem",
+                "margin-desktop": "2rem",
+                "margin-tablet": "1.5rem",
+                "space-xs": "0.25rem",
+                "margin": "1rem",
+                "gutter": "1rem",
+                "space-sm": "0.5rem",
+                "space-lg": "1.5rem",
+                "gutter-mobile": "0.5rem",
+                "space-md": "1rem"
+              },
+              "fontFamily": {
+                "body-md": ["Roboto Flex"],
+                "body-sm": ["Roboto Flex"],
+                "label-lg": ["Roboto Flex"],
+                "label-sm": ["Roboto Flex"],
+                "title-sm": ["Roboto Flex"],
+                "label-md": ["Roboto Flex"],
+                "title-lg": ["Roboto Flex"],
+                "headline-lg": ["Roboto Flex"],
+                "headline-sm": ["Roboto Flex"],
+                "body-lg": ["Roboto Flex"],
+                "title-md": ["Roboto Flex"],
+                "headline-md": ["Roboto Flex"],
+                "display-lg": ["Roboto Flex"],
+                "headline-lg-mobile": ["Roboto Flex"]
+              },
+              "fontSize": {
+                "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "0.25px", "fontWeight": "400" }],
+                "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.4px", "fontWeight": "400" }],
+                "label-lg": ["14px", { "lineHeight": "20px", "letterSpacing": "0.1px", "fontWeight": "500" }],
+                "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.5px", "fontWeight": "500" }],
+                "title-sm": ["14px", { "lineHeight": "20px", "letterSpacing": "0.1px", "fontWeight": "500" }],
+                "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.5px", "fontWeight": "500" }],
+                "title-lg": ["22px", { "lineHeight": "28px", "fontWeight": "400" }],
+                "headline-lg": ["32px", { "lineHeight": "40px", "fontWeight": "400" }],
+                "headline-sm": ["24px", { "lineHeight": "32px", "fontWeight": "400" }],
+                "body-lg": ["16px", { "lineHeight": "24px", "letterSpacing": "0.5px", "fontWeight": "400" }],
+                "title-md": ["16px", { "lineHeight": "24px", "letterSpacing": "0.15px", "fontWeight": "500" }],
+                "headline-md": ["28px", { "lineHeight": "36px", "fontWeight": "400" }],
+                "display-lg": ["57px", { "lineHeight": "64px", "letterSpacing": "-0.25px", "fontWeight": "400" }],
+                "headline-lg-mobile": ["28px", { "lineHeight": "36px", "fontWeight": "400" }]
+              }
+            }
+          }
+        }
+      </script>
+    <style>
+        .material-symbols-outlined {
+          font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+      </style>
+    </head>
+    <body class="bg-surface text-on-surface min-h-screen flex flex-col justify-center items-center px-margin py-space-xl antialiased selection:bg-secondary-container selection:text-on-primary-fixed">
+    <main class="w-full max-w-md mx-auto flex flex-col gap-space-lg">
+    <!-- Encabezado -->
+    <header class="flex flex-col items-center text-center gap-space-sm">
+    <div class="w-16 h-16 rounded-xl bg-secondary-container flex items-center justify-center shadow-sm mb-space-xs">
+    <span class="material-symbols-outlined text-primary-container text-[32px]" style="font-variation-settings: &quot;FILL&quot; 1;">task_alt</span>
+    </div>
+    <h1 class="font-headline-lg-mobile text-headline-lg-mobile font-medium text-on-surface tracking-tight">
+            Crear cuenta
+          </h1>
+    <p class="font-body-md text-body-md text-on-surface-variant">
+            Regístrate para gestionar tus tareas
+          </p>
+    </header>
+    <!-- Formulario Outlined Material 3 -->
+    <form class="flex flex-col gap-space-md" id="register-form" novalidate="">
+    <!-- Nombre completo -->
+    <div class="relative">
+    <label class="block font-body-sm text-body-sm text-on-surface-variant mb-1 px-1" for="full-name">
+              Nombre completo
+            </label>
+    <div class="relative flex items-center rounded border border-outline bg-surface focus-within:border-2 focus-within:border-primary-container transition-colors">
+    <input autocomplete="name" class="w-full h-14 px-4 bg-transparent border-none focus:ring-0 font-body-lg text-body-lg text-on-surface placeholder:text-on-surface-variant/60" id="full-name" name="full-name" placeholder="Ej. María García" required="" type="text">
+    </div>
+    </div>
+    <!-- Correo electrónico -->
+    <div class="relative">
+    <label class="block font-body-sm text-body-sm text-on-surface-variant mb-1 px-1" for="email">
+              Correo electrónico
+            </label>
+    <div class="relative flex items-center rounded border border-outline bg-surface focus-within:border-2 focus-within:border-primary-container transition-colors">
+    <input autocomplete="email" class="w-full h-14 px-4 bg-transparent border-none focus:ring-0 font-body-lg text-body-lg text-on-surface placeholder:text-on-surface-variant/60" id="email" name="email" placeholder="nombre@ejemplo.com" required="" type="email">
+    </div>
+    </div>
+    <!-- Contraseña -->
+    <div class="relative">
+    <label class="block font-body-sm text-body-sm text-on-surface-variant mb-1 px-1" for="password">
+              Contraseña
+            </label>
+    <div class="relative flex items-center rounded border border-outline bg-surface focus-within:border-2 focus-within:border-primary-container transition-colors">
+    <input autocomplete="new-password" class="w-full h-14 pl-4 pr-12 bg-transparent border-none focus:ring-0 font-body-lg text-body-lg text-on-surface placeholder:text-on-surface-variant/60" id="password" name="password" placeholder="Mínimo 8 caracteres" required="" type="password">
+    <button aria-label="Mostrar u ocultar contraseña" class="w-12 h-12 flex items-center justify-center text-on-surface-variant hover:text-on-surface rounded-full focus:outline-none focus-visible:bg-surface-container-high transition-colors" onclick="togglePassword('password', this)" type="button">
+    <span class="material-symbols-outlined">visibility</span>
+    </button>
+    <kpm-field-badge type="default" loading="false" menu-type="password" class="kpm_input-field-button kpm_gray-key-icon" data-product-type="b2c" style="--FieldBadge-ZLevel: 3 !important;"></kpm-field-badge></div>
+    </div>
+    <!-- Confirmar contraseña -->
+    <div class="relative">
+    <label class="block font-body-sm text-body-sm text-on-surface-variant mb-1 px-1" for="confirm-password">
+              Confirmar contraseña
+            </label>
+    <div class="relative flex items-center rounded border border-outline bg-surface focus-within:border-2 focus-within:border-primary-container transition-colors">
+    <input autocomplete="new-password" class="w-full h-14 pl-4 pr-12 bg-transparent border-none focus:ring-0 font-body-lg text-body-lg text-on-surface placeholder:text-on-surface-variant/60" id="confirm-password" name="confirm-password" placeholder="Repite tu contraseña" required="" type="password">
+    <button aria-label="Mostrar u ocultar confirmación de contraseña" class="w-12 h-12 flex items-center justify-center text-on-surface-variant hover:text-on-surface rounded-full focus:outline-none focus-visible:bg-surface-container-high transition-colors" onclick="togglePassword('confirm-password', this)" type="button">
+    <span class="material-symbols-outlined">visibility</span>
+    </button>
+    </div>
+    </div>
+    <!-- Botón principal relleno -->
+    <button class="mt-space-sm w-full min-h-[48px] px-6 rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg shadow-sm hover:bg-primary active:scale-[0.98] transition-all duration-200 flex items-center justify-center" type="submit">
+            Registrarse
+          </button>
+    </form>
+    <!-- Divisor horizontal -->
+    
+    <!-- Botón secundario Outlined: Continuar con Google -->
+    
+    <!-- Enlace inferior centrado -->
+    <footer class="text-center mt-space-sm">
+    <p class="font-body-md text-body-md text-on-surface-variant">
+            ¿Ya tienes una cuenta?
+            <a class="font-label-lg text-label-lg text-primary hover:underline ml-1 inline-flex items-center min-h-[48px]" href="#">
+              Inicia sesión
+            </a>
+    </p>
+    </footer>
+    </main>
+    <script>
+        function togglePassword(inputId, buttonEl) {
+          const input = document.getElementById(inputId);
+          const icon = buttonEl.querySelector('.material-symbols-outlined');
+          if (input.type === 'password') {
+            input.type = 'text';
+            icon.textContent = 'visibility_off';
+          } else {
+            input.type = 'password';
+            icon.textContent = 'visibility';
+          }
+        }
+      </script>
+    
+    
+    </body></html>

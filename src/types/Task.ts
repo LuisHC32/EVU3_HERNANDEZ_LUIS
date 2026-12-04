@@ -12,6 +12,8 @@ export type Task = {
   createdAt: string;
   photoUris?: string[];
   location?: TaskLocation;
+  fechaLimite?: string;
+  feriado?: { fecha: string; nombre: string };
   remoteId?: number;
   updatedAt?: string;
   syncedAt?: string;
@@ -23,6 +25,8 @@ export type TaskPayload = {
   completada: boolean;
   photoUri?: string | null;
   location?: TaskLocation | null;
+  fechaLimite?: string | null;
+  feriado?: { fecha: string; nombre: string } | null;
 };
 
 export type PendingOp = {
@@ -40,4 +44,19 @@ export type TaskInput = {
   descripcion: string;
   photoUris?: string[];
   location?: TaskLocation;
+  fechaLimite?: string;
+  feriado?: { fecha: string; nombre: string };
+};
+
+export type RemoteTask = {
+  id: number;
+  titulo: string;
+  descripcion: string;
+  completada: boolean;
+  photoUri?: string;
+  location?: TaskLocation;
+  fechaLimite?: string;
+  feriado?: { fecha: string; nombre: string };
+  createdAt: string;
+  updatedAt: string;
 };

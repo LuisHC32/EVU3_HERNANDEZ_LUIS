@@ -47,13 +47,13 @@ it('con permiso concedido devuelve latitud, longitud y dirección', async () => 
   });
   reverseGeocode.mockResolvedValue([
     {
-      formattedAddress: 'Av. Siempre Viva 742, Santiago',
+      formattedAddress: 'Av. Siempre Viva 742, 8320000 Santiago, Metropolitana, Chile',
       city: 'Santiago',
       country: 'Chile',
       district: null,
       isoCountryCode: 'CL',
       name: null,
-      postalCode: null,
+      postalCode: '8320000',
       region: 'Metropolitana',
       street: 'Av. Siempre Viva',
       streetNumber: '742',
@@ -66,7 +66,7 @@ it('con permiso concedido devuelve latitud, longitud y dirección', async () => 
     location: {
       latitude: -33.45,
       longitude: -70.66,
-      address: 'Av. Siempre Viva 742, Santiago',
+      address: 'Av. Siempre Viva 742, Santiago, Metropolitana',
     },
     denied: false,
   });

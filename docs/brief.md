@@ -44,7 +44,7 @@ Cada tarea tiene los campos `id`, `titulo` y `descripcion`.
 ## 5. Estructura de proyecto sugerida
 
 ```
-EVU1_HERNANDEZ_LUIS/
+EVU3_HERNANDEZ_LUIS/
 ├── App.tsx                  # Punto de entrada, NavigationContainer
 ├── app.json                 # Configuración de Expo
 ├── package.json

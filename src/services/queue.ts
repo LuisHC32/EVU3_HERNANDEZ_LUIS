@@ -1,8 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { PendingOp, Task, TaskLocation, TaskPayload } from '../types/Task';
+import { isIsoDate } from './dates';
+import { storageKey } from './session';
 
-const QUEUE_KEY = 'task-ops';
+function queueKey(): string {
+  return storageKey('queue');
+}
 
 let tail: Promise<unknown> = Promise.resolve();
 
@@ -23,13 +27,17 @@ export type OpInput = {
 };
 
 // ponytail: la API guarda un solo photo_uri; se envía la primera. Columna photo_uris si hay que persistir el resto.
-export function taskPayload(task: Pick<Task, 'titulo' | 'descripcion' | 'completada' | 'photoUris' | 'location'>): TaskPayload {
+export function taskPayload(
+  task: Pick<Task, 'titulo' | 'descripcion' | 'completada' | 'photoUris' | 'location' | 'fechaLimite' | 'feriado'>,
+): TaskPayload {
   return {
     titulo: task.titulo,
     descripcion: task.descripcion,
     completada: task.completada,
     photoUri: task.photoUris?.[0] ?? null,
     location: task.location ?? null,
+    fechaLimite: task.fechaLimite ?? null,
+    feriado: task.feriado ?? null,
   };
 }
 
@@ -50,6 +58,8 @@ function canon(payload: TaskPayload) {
           address: payload.location.address ?? null,
         }
       : null,
+    fechaLimite: payload.fechaLimite ?? null,
+    feriado: payload.feriado ? { fecha: payload.feriado.fecha, nombre: payload.feriado.nombre } : null,
   };
 }
 
@@ -120,7 +130,7 @@ export function compact(queue: PendingOp[], incoming: OpInput): PendingOp[] {
 
 export async function loadQueue(): Promise<PendingOp[]> {
   try {
-    const raw = await AsyncStorage.getItem(QUEUE_KEY);
+    const raw = await AsyncStorage.getItem(queueKey());
     if (!raw) return [];
     return parseQueue(raw);
   } catch {
@@ -129,7 +139,7 @@ export async function loadQueue(): Promise<PendingOp[]> {
 }
 
 export async function saveQueue(queue: PendingOp[]): Promise<void> {
-  await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+  await AsyncStorage.setItem(queueKey(), JSON.stringify(queue));
 }
 
 export async function enqueue(input: OpInput): Promise<PendingOp[]> {
@@ -193,13 +203,31 @@ function toPayload(value: unknown): TaskPayload | null {
   if (value.photoUri !== undefined && value.photoUri !== null && typeof value.photoUri !== 'string') return null;
   const location = toLocation(value.location);
   if (value.location !== undefined && value.location !== null && location === undefined) return null;
+  const feriado = readFeriado(value.feriado);
+  if (value.feriado !== undefined && value.feriado !== null && !feriado) return null;
+  const fechaLimite = readFecha(value.fechaLimite);
+  if (value.fechaLimite !== undefined && value.fechaLimite !== null && fechaLimite === undefined) return null;
   return {
     titulo: value.titulo,
     descripcion: value.descripcion,
     completada: value.completada,
     photoUri: typeof value.photoUri === 'string' ? value.photoUri : null,
     location: location ?? null,
+    fechaLimite: fechaLimite ?? null,
+    feriado: feriado ?? null,
   };
+}
+
+function readFecha(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !isIsoDate(value)) return undefined;
+  return value;
+}
+
+function readFeriado(value: unknown): TaskPayload['feriado'] {
+  if (!isRecord(value)) return null;
+  if (typeof value.fecha !== 'string' || typeof value.nombre !== 'string') return null;
+  if (!isIsoDate(value.fecha) || value.nombre.trim() === '') return null;
+  return { fecha: value.fecha, nombre: value.nombre.trim() };
 }
 
 function toOp(value: unknown): PendingOp | null {
