@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
+import * as SecureStore from 'expo-secure-store';
 import { Pressable, Text } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -13,7 +14,9 @@ import { TasksProvider, useTasks } from '../src/context/TasksContext';
 import { TaskListScreen } from '../src/screens/TaskListScreen';
 import * as api from '../src/services/api';
 import { setOnline } from '../src/services/network';
+import { setActiveUser, setToken } from '../src/services/session';
 import { enqueue, taskPayload } from '../src/services/queue';
+import * as sync from '../src/services/sync';
 import * as storage from '../src/services/storage';
 import { theme } from '../src/theme/theme';
 import type { RootStackParamList } from '../src/types/navigation';
@@ -93,9 +96,12 @@ async function renderList() {
 }
 
 beforeEach(async () => {
+  jest.useRealTimers();
   await AsyncStorage.clear();
   jest.clearAllMocks();
   setOnline(true);
+  setActiveUser(sessionUser.id);
+  setToken('test');
   jest.mocked(api.listTaskIds).mockImplementation(async () => {
     const tasks = await storage.loadTasks();
     return { kind: 'ok', ids: tasks.flatMap((task) => (task.remoteId ? [task.remoteId] : [])) };
@@ -105,6 +111,8 @@ beforeEach(async () => {
 afterEach(() => {
   jest.restoreAllMocks();
   setOnline(true);
+  setActiveUser(sessionUser.id);
+  setToken('test');
 });
 
 it('sincroniza sola una tarea pendiente al abrir la lista con red', async () => {
@@ -220,5 +228,103 @@ it('al crear una tarea con red llama a la API y queda sincronizada sin pulsar el
   await waitFor(() => {
     expect(api.createTask).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('sync-check-badge')).toBeTruthy();
+  });
+});
+
+async function openLogoutDialog() {
+  await fireEvent.press(await screen.findByRole('button', { name: 'Cuenta de Luis' }));
+  await fireEvent.press(await screen.findByRole('menuitem', { name: 'Cerrar sesión' }));
+}
+
+it('pedir cerrar sesión muestra el diálogo y Cancelar no llama a logout', async () => {
+  await renderList();
+
+  await openLogoutDialog();
+
+  expect(await screen.findByText('¿Seguro que quieres cerrar sesión?')).toBeTruthy();
+  expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
+
+  const cancel = screen.getAllByRole('button', { name: 'Cancelar' });
+  await fireEvent.press(cancel[cancel.length - 1]);
+
+  await waitFor(() => {
+    expect(screen.queryByText('¿Seguro que quieres cerrar sesión?')).toBeNull();
+  });
+  expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Cuenta de Luis' })).toBeTruthy();
+});
+
+it('confirmar el diálogo llama a logout', async () => {
+  await renderList();
+
+  await openLogoutDialog();
+  await fireEvent.press(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+
+  await waitFor(() => {
+    expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('auth-token');
+  });
+  expect(screen.getByRole('button', { name: 'Cuenta' })).toBeTruthy();
+});
+
+it('sin conexión el aviso distingue un cambio de varios', async () => {
+  setOnline(false);
+  await storage.saveTasks([pendingTask]);
+  await enqueue({ type: 'create', taskId: pendingTask.id, payload: taskPayload(pendingTask) });
+
+  await renderList();
+  await openLogoutDialog();
+
+  expect(
+    await screen.findByText(
+      'Tienes 1 cambio sin sincronizar. Si cierras sesión se mantendrán en este dispositivo hasta que vuelvas a entrar.',
+    ),
+  ).toBeTruthy();
+
+  const cancel = screen.getAllByRole('button', { name: 'Cancelar' });
+  await fireEvent.press(cancel[cancel.length - 1]);
+  expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
+});
+
+it('sin conexión el aviso usa el plural cuando hay dos cambios', async () => {
+  const second: Task = { ...pendingTask, id: 't3', titulo: 'Otra' };
+  setOnline(false);
+  await storage.saveTasks([pendingTask, second]);
+  await enqueue({ type: 'create', taskId: pendingTask.id, payload: taskPayload(pendingTask) });
+  await enqueue({ type: 'create', taskId: second.id, payload: taskPayload(second) });
+
+  await renderList();
+  await openLogoutDialog();
+
+  expect(
+    await screen.findByText(
+      'Tienes 2 cambios sin sincronizar. Si cierras sesión se mantendrán en este dispositivo hasta que vuelvas a entrar.',
+    ),
+  ).toBeTruthy();
+});
+
+it('con conexión y cambios pendientes sincroniza antes de cerrar la sesión', async () => {
+  await storage.saveTasks([pendingTask]);
+  await enqueue({ type: 'create', taskId: pendingTask.id, payload: taskPayload(pendingTask) });
+  let release: () => void = () => undefined;
+  let gate = Promise.resolve();
+  const process = jest.spyOn(sync, 'processQueue').mockImplementation(() => gate.then(() => ({ synced: 0, patches: [] })));
+
+  await renderList();
+  await screen.findByText('Pendiente');
+  gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  await openLogoutDialog();
+
+  expect(await screen.findByText('¿Seguro que quieres cerrar sesión?')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cerrar sesión' }));
+
+  expect(await screen.findByText('Sincronizando…')).toBeTruthy();
+  expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
+
+  release();
+  await waitFor(() => {
+    expect(process).toHaveBeenCalled();
+    expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('auth-token');
   });
 });

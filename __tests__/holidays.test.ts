@@ -33,8 +33,11 @@ it('un error o un timeout no lanza', async () => {
   };
   jest.spyOn(globalThis, 'fetch').mockImplementation(hang);
   jest.useFakeTimers();
-  const pending = getHoliday('2026-05-21');
-  await jest.advanceTimersByTimeAsync(5000);
-  await expect(pending).resolves.toBeNull();
-  jest.useRealTimers();
+  try {
+    const pending = getHoliday('2026-05-21');
+    await jest.advanceTimersByTimeAsync(5000);
+    await expect(pending).resolves.toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
 });

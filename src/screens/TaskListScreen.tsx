@@ -9,7 +9,6 @@ import {
   Dialog,
   FAB,
   Icon,
-  Menu,
   Portal,
   Snackbar,
   Text,
@@ -23,6 +22,9 @@ import { TaskItem } from '../components/TaskItem';
 import { syncAlertDetail, syncAlertLabel } from '../constants/messages';
 import { useAuth } from '../context/AuthContext';
 import { useTasks } from '../context/TasksContext';
+import { isOnline } from '../services/network';
+import { loadQueue } from '../services/queue';
+import { processQueue } from '../services/sync';
 import { palette } from '../theme/theme';
 import type { Task } from '../types/Task';
 import type { RootStackParamList } from '../types/navigation';
@@ -30,6 +32,13 @@ import type { RootStackParamList } from '../types/navigation';
 type Props = NativeStackScreenProps<RootStackParamList, 'TaskList'>;
 
 const SNACKBAR_DURATION = 4000;
+
+function logoutWarning(count: number): string {
+  const cambios = count === 1 ? '1 cambio' : `${count} cambios`;
+  return `Tienes ${cambios} sin sincronizar. Si cierras sesión se mantendrán en este dispositivo hasta que vuelvas a entrar.`;
+}
+
+type LogoutPrompt = { kind: 'confirm'; syncFirst: boolean } | { kind: 'offline'; pending: number };
 
 function normalize(value: string): string {
   return value
@@ -64,7 +73,8 @@ export function TaskListScreen({ navigation }: Props) {
     clearFeedback,
   } = useTasks();
   const { user, logout } = useAuth();
-  const [logoutPending, setLogoutPending] = useState(0);
+  const [logoutPrompt, setLogoutPrompt] = useState<LogoutPrompt | null>(null);
+  const [logoutSyncing, setLogoutSyncing] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -130,9 +140,35 @@ export function TaskListScreen({ navigation }: Props) {
   };
 
 
+  const closeLogout = () => {
+    if (logoutSyncing) return;
+    setLogoutPrompt(null);
+  };
+
   const askLogout = async () => {
-    const result = await logout(false);
-    if (result.status === 'confirm') setLogoutPending(result.pending);
+    const queued = (await loadQueue()).length;
+    if (!isOnline() && queued > 0) {
+      setLogoutPrompt({ kind: 'offline', pending: queued });
+      return;
+    }
+    setLogoutPrompt({ kind: 'confirm', syncFirst: isOnline() && queued > 0 });
+  };
+
+  const confirmLogout = async () => {
+    if (!logoutPrompt || logoutSyncing) return;
+    if (logoutPrompt.kind === 'confirm' && logoutPrompt.syncFirst) {
+      setLogoutSyncing(true);
+      try {
+        await processQueue();
+        await logout(true);
+      } finally {
+        setLogoutSyncing(false);
+        setLogoutPrompt(null);
+      }
+      return;
+    }
+    setLogoutPrompt(null);
+    await logout(true);
   };
   const syncAlertMessage = syncAlertDetail(offline, pending, syncing);
 
@@ -180,32 +216,32 @@ export function TaskListScreen({ navigation }: Props) {
           >
             <Icon source="magnify" size={24} color={palette.onSurface} />
           </Pressable>
-          <Menu
-            visible={accountOpen}
-            onDismiss={() => setAccountOpen(false)}
-            anchorPosition="bottom"
-            contentStyle={styles.accountMenu}
-            anchor={
-              <Pressable
-                onPress={() => setAccountOpen(true)}
-                accessibilityRole="button"
-                accessibilityLabel={user ? `Cuenta de ${user.nombre}` : 'Cuenta'}
-                style={styles.account}
-              >
-                <Icon source="account" size={22} color={palette.onPrimary} />
-              </Pressable>
-            }
-          >
-            <Menu.Item
-              leadingIcon="logout"
-              title="Cerrar sesión"
-              onPress={() => {
-                setAccountOpen(false);
-                void askLogout();
-              }}
-              accessibilityLabel="Cerrar sesión"
-            />
-          </Menu>
+          <View style={styles.accountSlot}>
+            <Pressable
+              onPress={() => setAccountOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={user ? `Cuenta de ${user.nombre}` : 'Cuenta'}
+              style={styles.account}
+            >
+              <Icon source="account" size={22} color={palette.onPrimary} />
+            </Pressable>
+            {accountOpen ? (
+              <View style={styles.accountMenu}>
+                <Pressable
+                  accessibilityRole="menuitem"
+                  accessibilityLabel="Cerrar sesión"
+                  onPress={() => {
+                    setAccountOpen(false);
+                    void askLogout();
+                  }}
+                  style={styles.accountMenuItem}
+                >
+                  <Icon source="logout" size={20} color={palette.onSurface} />
+                  <Text style={styles.accountMenuLabel}>Cerrar sesión</Text>
+                </Pressable>
+              </View>
+            ) : null}
+          </View>
         </View>
       )}
 
@@ -378,27 +414,32 @@ export function TaskListScreen({ navigation }: Props) {
             </Button>
           </Dialog.Actions>
         </Dialog>
-        <Dialog visible={logoutPending > 0} onDismiss={() => setLogoutPending(0)} style={styles.dialog}>
+        <Dialog visible={logoutPrompt !== null} onDismiss={closeLogout} style={styles.dialog}>
           <Dialog.Title style={styles.dialogTitle}>Cerrar sesión</Dialog.Title>
           <Dialog.Content>
             <Text variant="bodyMedium" style={styles.dialogBody}>
-              {`Tienes ${logoutPending} cambios sin sincronizar. Si cierras sesión se mantendrán en este dispositivo hasta que vuelvas a entrar.`}
+              {logoutPrompt?.kind === 'offline'
+                ? logoutWarning(logoutPrompt.pending)
+                : logoutPrompt
+                  ? '¿Seguro que quieres cerrar sesión?'
+                  : ''}
             </Text>
           </Dialog.Content>
           <Dialog.Actions style={styles.dialogActions}>
-            <Button mode="text" onPress={() => setLogoutPending(0)} contentStyle={styles.touchTarget}>
+            <Button mode="text" onPress={closeLogout} disabled={logoutSyncing} contentStyle={styles.touchTarget}>
               Cancelar
             </Button>
             <Button
               mode="text"
-              textColor={palette.tertiary}
+              textColor={logoutPrompt?.kind === 'offline' ? palette.tertiary : palette.error}
+              loading={logoutSyncing}
+              disabled={logoutSyncing}
               onPress={() => {
-                setLogoutPending(0);
-                void logout(true);
+                void confirmLogout();
               }}
               contentStyle={styles.touchTarget}
             >
-              Cerrar sesión
+              {logoutSyncing ? 'Sincronizando…' : 'Cerrar sesión'}
             </Button>
           </Dialog.Actions>
         </Dialog>
@@ -452,9 +493,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: palette.primary,
   },
+  accountSlot: {
+    position: 'relative',
+  },
   accountMenu: {
+    position: 'absolute',
+    top: 44,
+    right: 0,
+    zIndex: 2,
+    minWidth: 196,
     backgroundColor: palette.surfaceContainerLowest,
     borderRadius: 12,
+    elevation: 4,
+  },
+  accountMenuItem: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 12,
+  },
+  accountMenuLabel: {
+    color: palette.onSurface,
+    fontSize: 14,
+    lineHeight: 20,
   },
   syncAlert: {
     flexDirection: 'row',
