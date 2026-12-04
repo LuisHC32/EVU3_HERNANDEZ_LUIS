@@ -20,7 +20,7 @@ function signToken(userId: number): string {
   const secret = process.env.JWT_SECRET;
   if (!secret) throw new Error('Falta JWT_SECRET');
   const expiresIn = (process.env.JWT_EXPIRES_IN ?? '7d') as SignOptions['expiresIn'];
-  return jwt.sign({ sub: userId }, secret, { expiresIn });
+  return jwt.sign({ sub: userId }, secret, { algorithm: 'HS256', expiresIn });
 }
 
 function readBody(body: unknown): Record<string, unknown> | null {
@@ -91,7 +91,9 @@ export async function forgot(req: Request, res: Response): Promise<void> {
       const code = crypto.randomInt(0, 1_000_000).toString().padStart(6, '0');
       const codeHash = await bcrypt.hash(code, ROUNDS);
       await insertReset(user.id, codeHash, new Date(Date.now() + RESET_TTL_MS));
-      console.log(`[reset] código para ${email}: ${code}`);
+      if (process.env.NODE_ENV !== 'production') {
+        console.log(`[reset] código para ${email}: ${code}`);
+      }
     }
   }
   res.status(200).json({ message: FORGOT_MESSAGE });
@@ -130,7 +132,7 @@ export async function resetPassword(req: Request, res: Response): Promise<void> 
 
 export async function me(req: Request, res: Response): Promise<void> {
   if (!req.userId) {
-    res.status(401).json({ error: 'Tu sesión expiró. Inicia sesión nuevamente.' });
+    res.status(401).json({ error: 'Autenticación requerida.' });
     return;
   }
   const user = await findById(req.userId);

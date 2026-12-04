@@ -12,6 +12,21 @@ import {
 } from '../repository/tasksRepository';
 
 const TITULO_MAX = 120;
+const PHOTO_URI_MAX = 2048;
+
+function readPhotoUri(value: unknown): string | null | { error: string } {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') return { error: 'photoUri debe ser texto' };
+  const trimmed = value.trim();
+  if (trimmed === '') return null;
+  if (/^data:/i.test(trimmed)) {
+    return { error: 'photoUri no puede usar formato data:' };
+  }
+  if (trimmed.length > PHOTO_URI_MAX) {
+    return { error: `photoUri no puede superar ${PHOTO_URI_MAX} caracteres` };
+  }
+  return trimmed;
+}
 
 function isFail(value: object): value is { error: string } {
   return 'error' in value;
@@ -92,11 +107,8 @@ function parseWrite(body: unknown): TaskFields | { error: string } {
   if (b.completada !== undefined && typeof b.completada !== 'boolean') {
     return { error: 'completada debe ser verdadero o falso' };
   }
-  let photoUri: string | null = null;
-  if (b.photoUri !== undefined && b.photoUri !== null) {
-    if (typeof b.photoUri !== 'string') return { error: 'photoUri debe ser texto' };
-    photoUri = b.photoUri.trim() === '' ? null : b.photoUri.trim();
-  }
+  const photoUri = readPhotoUri(b.photoUri);
+  if (photoUri !== null && typeof photoUri === 'object') return photoUri;
   let location: TaskLocation | null = null;
   if (b.location !== undefined && b.location !== null) {
     const loc = readLocation(b.location);
@@ -143,9 +155,9 @@ function parsePatch(body: unknown): TaskPatch | { error: string } {
     patch.completada = b.completada;
   }
   if ('photoUri' in b) {
-    if (b.photoUri === null) patch.photoUri = null;
-    else if (typeof b.photoUri !== 'string') return { error: 'photoUri debe ser texto' };
-    else patch.photoUri = b.photoUri.trim() === '' ? null : b.photoUri.trim();
+    const parsed = readPhotoUri(b.photoUri);
+    if (parsed !== null && typeof parsed === 'object') return parsed;
+    patch.photoUri = parsed;
   }
   if ('location' in b) {
     if (b.location === null) patch.location = null;
@@ -188,7 +200,7 @@ function idFrom(req: Request, res: Response): number | null {
 
 function userFrom(req: Request, res: Response): number | null {
   if (!req.userId) {
-    res.status(401).json({ error: 'Tu sesión expiró. Inicia sesión nuevamente.' });
+    res.status(401).json({ error: 'Autenticación requerida.' });
     return null;
   }
   return req.userId;

@@ -215,6 +215,7 @@ test('login con contraseña incorrecta o email desconocido responde 401', async 
 test('GET /tasks sin token responde 401', async () => {
   const res = await request(app).get('/tasks');
   expect(res.status).toBe(401);
+  expect(res.body.error).toBe('Autenticación requerida.');
 });
 
 test('un usuario no ve, edita ni borra las tareas de otro', async () => {
@@ -232,14 +233,20 @@ test('un usuario no ve, edita ni borra las tareas de otro', async () => {
     descripcion: '',
     completada: false,
   });
+  const patched = await client(other).patch(`/tasks/${created.body.id}`).send({
+    titulo: 'Parcheada',
+    completada: true,
+  });
   const removed = await client(other).delete(`/tasks/${created.body.id}`);
   expect(seen.status).toBe(404);
   expect(edited.status).toBe(404);
+  expect(patched.status).toBe(404);
   expect(removed.status).toBe(404);
 
   const still = await client().get(`/tasks/${created.body.id}`);
   expect(still.status).toBe(200);
   expect(still.body.titulo).toBe('Mia');
+  expect(still.body.completada).toBe(false);
 });
 
 test('la contraseña se guarda como hash y no en texto plano', async () => {

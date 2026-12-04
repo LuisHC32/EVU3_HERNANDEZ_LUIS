@@ -7,6 +7,8 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "test": "jest",
+    "audit": "npm audit --audit-level=high",
+    "security:test": "jest --testPathPatterns=security",
     "migrate": "tsx src/db/migrate.ts",
     "seed": "tsx src/db/seed.ts"
   },
@@ -19,10 +21,12 @@
     ]
   },
   "dependencies": {
-    "bcrypt": "^5.1.1",
+    "bcrypt": "^6.0.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.9",
     "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.2",
     "pg": "^8.23.1"
   },
@@ -42,7 +46,7 @@
     "typescript": "^5.9.3"
   },
   "allowScripts": {
-    "bcrypt@5.1.1": true,
+    "bcrypt@6.0.0": true,
     "esbuild@0.28.2": true,
     "@parcel/watcher@2.6.0": true
   }

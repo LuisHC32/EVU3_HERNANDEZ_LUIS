@@ -33,7 +33,9 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "jest"
+    "test": "jest",
+    "audit": "npm audit --audit-level=high",
+    "security:test": "jest --testPathPatterns=security"
   },
   "jest": {
     "preset": "jest-expo",
