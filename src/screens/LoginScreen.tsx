@@ -18,7 +18,7 @@ import type { AuthStackParamList } from '../types/navigation';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
-export function LoginScreen({ navigation }: Props) {
+export function LoginScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const { login, notice, clearNotice } = useAuth();
   const [email, setEmail] = useState('');
@@ -33,6 +33,10 @@ export function LoginScreen({ navigation }: Props) {
   useEffect(() => {
     if (notice) setSnack(notice);
   }, [notice]);
+
+  useEffect(() => {
+    if (route.params?.notice) setSnack(route.params.notice);
+  }, [route.params?.notice]);
 
   const submit = async () => {
     const emailLimpio = email.trim();
@@ -121,7 +125,14 @@ export function LoginScreen({ navigation }: Props) {
               </View>
 
               <View style={styles.forgotRow}>
-                <Text style={styles.forgot}>¿Olvidaste tu contraseña?</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="¿Olvidaste tu contraseña?"
+                  onPress={() => navigation.navigate('ForgotPassword')}
+                  style={styles.forgot}
+                >
+                  <Text style={styles.forgotLabel}>¿Olvidaste tu contraseña?</Text>
+                </Pressable>
               </View>
 
               <Pressable
@@ -212,7 +223,8 @@ const styles = StyleSheet.create({
   eye: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   error: { color: palette.error, fontSize: 12, lineHeight: 16, paddingHorizontal: 4 },
   forgotRow: { alignItems: 'flex-end' },
-  forgot: { minHeight: 48, lineHeight: 48, paddingHorizontal: 8, fontSize: 14, fontWeight: '500', color: palette.primaryContainer },
+  forgot: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 },
+  forgotLabel: { fontSize: 14, lineHeight: 20, fontWeight: '500', color: palette.primaryContainer },
   submit: {
     height: 48,
     borderRadius: 999,

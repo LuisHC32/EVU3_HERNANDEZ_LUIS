@@ -10,8 +10,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { TasksProvider } from './src/context/TasksContext';
+import { ForgotPasswordScreen } from './src/screens/ForgotPasswordScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { RegisterScreen } from './src/screens/RegisterScreen';
+import { ResetPasswordScreen } from './src/screens/ResetPasswordScreen';
 import { TaskFormScreen } from './src/screens/TaskFormScreen';
 import { TaskListScreen } from './src/screens/TaskListScreen';
 import { palette, theme } from './src/theme/theme';
@@ -64,6 +66,8 @@ function Root() {
         <AuthStack.Navigator screenOptions={{ headerShown: false }}>
           <AuthStack.Screen name="Login" component={LoginScreen} />
           <AuthStack.Screen name="Register" component={RegisterScreen} />
+          <AuthStack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+          <AuthStack.Screen name="ResetPassword" component={ResetPasswordScreen} />
         </AuthStack.Navigator>
       </NavigationContainer>
     );

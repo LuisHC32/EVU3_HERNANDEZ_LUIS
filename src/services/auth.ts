@@ -15,6 +15,16 @@ export function register(nombre: string, email: string, password: string): Promi
   return post('/auth/register', { nombre, email, password });
 }
 
+export type MessageResult = { ok: true; message: string } | { ok: false; error: string };
+
+export function forgotPassword(email: string): Promise<MessageResult> {
+  return postMessage('/auth/forgot', { email });
+}
+
+export function resetPassword(email: string, code: string, password: string): Promise<MessageResult> {
+  return postMessage('/auth/reset', { email, code, password });
+}
+
 export async function fetchMe(token: string): Promise<MeResult> {
   const base = apiBase();
   if (!base) return 'offline';
@@ -58,6 +68,33 @@ async function post(path: string, body: Record<string, string>): Promise<AuthRes
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function postMessage(path: string, body: Record<string, string>): Promise<MessageResult> {
+  const base = apiBase();
+  if (!base) return { ok: false, error: 'No se pudo conectar con el servidor.' };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await fetch(`${base}${path}`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const parsed: unknown = await response.json().catch(() => null);
+    if (!response.ok) return { ok: false, error: readError(parsed) ?? 'No se pudo completar la solicitud.' };
+    return { ok: true, message: readMessage(parsed) ?? '' };
+  } catch {
+    return { ok: false, error: 'No se pudo conectar con el servidor.' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function readMessage(value: unknown): string | null {
+  if (typeof value !== 'object' || value === null || !('message' in value)) return null;
+  return typeof value.message === 'string' ? value.message : null;
 }
 
 function readError(value: unknown): string | null {
